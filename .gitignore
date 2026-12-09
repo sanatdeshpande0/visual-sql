@@ -22,3 +22,6 @@ uploads/
 .DS_Store
 .idea/
 .vscode/
+
+# docs stay local for now
+*.md
