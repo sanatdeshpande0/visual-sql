@@ -1,0 +1,42 @@
+/* Visual SQL static demo */
+:root { --bg:#111214; --panel:#1b1d20; --fg:#e8e8ea; --dim:#9a9aa0;
+        --accent:#7cc4ff; --line:#2a2c30; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+       font:15px/1.55 -apple-system, "SF Pro", system-ui, sans-serif; }
+header { padding:28px 32px 12px; }
+h1 { margin:0 0 6px; font-size:26px; letter-spacing:.3px; }
+.tagline { max-width:760px; color:var(--dim); margin:0; }
+main { display:grid; grid-template-columns:5fr 7fr; gap:20px; padding:16px 32px; }
+@media (max-width:900px) { main { grid-template-columns:1fr; } }
+h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px;
+     color:var(--dim); margin:8px 0 10px; }
+.left, .right { background:var(--panel); border:1px solid var(--line);
+     border-radius:12px; padding:16px; }
+video { width:100%; border-radius:8px; background:#000; margin-top:12px; }
+.meta { color:var(--dim); font-size:13px; margin-top:10px; white-space:pre-line; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chips button { background:#232529; color:var(--fg); border:1px solid var(--line);
+     border-radius:999px; padding:6px 14px; cursor:pointer; font-size:13px; }
+.chips button:hover { border-color:var(--accent); color:var(--accent); }
+.chips button.active { background:var(--accent); color:#0b0d10; border-color:var(--accent); }
+.sqlrow { display:flex; gap:10px; margin-top:12px; }
+textarea { flex:1; background:#101114; color:var(--fg); border:1px solid var(--line);
+     border-radius:8px; padding:10px; font:13px/1.5 "SF Mono", Menlo, monospace;
+     resize:vertical; }
+#run { background:var(--accent); color:#0b0d10; border:0; border-radius:8px;
+     padding:0 18px; font-size:14px; font-weight:600; cursor:pointer; }
+.answer { margin:14px 0 6px; font-size:16px; min-height:24px; }
+.answer b { color:var(--accent); }
+.ladder { color:var(--dim); font-size:12.5px; margin-bottom:10px; }
+.ladder ul { margin:6px 0; padding-left:18px; }
+.ladder summary { cursor:pointer; color:var(--fg); }
+.raw { margin-top:8px; color:var(--dim); font-size:13px; }
+.raw summary { cursor:pointer; }
+#table { overflow-x:auto; margin-top:8px; }
+table { border-collapse:collapse; font:13px "SF Mono", Menlo, monospace; }
+td, th { border:1px solid var(--line); padding:4px 10px; text-align:left; }
+th { color:var(--accent); font-weight:600; }
+.hint { color:var(--dim); font-size:12.5px; margin-top:14px; }
+code { color:var(--accent); }
+footer { padding:8px 32px 28px; color:var(--dim); font-size:12.5px; }

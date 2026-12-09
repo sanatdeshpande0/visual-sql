@@ -1,0 +1,12 @@
+# Tested on macOS / Apple Silicon (MPS). torch wheels differ per platform.
+ultralytics==8.4.84        # YOLO-World open-vocab detector
+torch>=2.6                 # MPS backend for YOLO-World + CLIP
+torchvision>=0.21
+transformers==5.27.0       # CLIP (ViT-B/32) instance embeddings
+mlx-lm==0.32.2             # local text-to-SQL (Qwen2.5-Coder-3B 4-bit)
+rapidocr-onnxruntime==1.4.4  # OCR pass
+gradio==6.33.0             # demo UI
+opencv-python>=4.10
+numpy>=2
+pandas>=2                  # EPIC annotation loading
+pillow>=11

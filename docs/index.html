@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual SQL — query a video like a database</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
+</head>
+<body>
+<header>
+  <h1>Visual SQL</h1>
+  <p class="tagline">A kitchen video is parsed by several vision models into one SQLite
+  schema — then you query it in plain SQL, in your browser. No server; the database
+  files below are the real artifacts produced by the pipeline.</p>
+</header>
+
+<main>
+  <section class="left">
+    <h2>1 · pick a video</h2>
+    <div id="picker" class="chips"></div>
+    <video id="player" controls playsinline preload="metadata"></video>
+    <div id="meta" class="meta"></div>
+  </section>
+
+  <section class="right">
+    <h2>2 · ask a question</h2>
+    <details class="ladder">
+      <summary>what do the rung labels mean?</summary>
+      <ul>
+        <li><b>rung 1</b> — raw video schema: per-frame detections, spatial
+        relations (left_of / near / above…)</li>
+        <li><b>rung 3</b> — schema federation: multiple vision vocabularies +
+        OCR, joined on a shared frame id</li>
+        <li><b>rung 5</b> — instance identity: CLIP appearance embeddings
+        de-dup objects across re-entries, so counting means counting</li>
+        <li><b>rung 5b</b> — Tier-1 views: raw detections pre-compiled into
+        presence sessions, so time questions don't rescan the log</li>
+      </ul>
+      <p>(Rungs 2/4 — ground-truth eval and event anticipation — are
+      experiment notebooks, not demo queries; see the repo.)</p>
+    </details>
+    <div id="presets" class="chips"></div>
+    <div class="sqlrow">
+      <textarea id="sql" spellcheck="false" rows="4"></textarea>
+      <button id="run">Run ⏎</button>
+    </div>
+    <div id="answer" class="answer">Pick a question above, or write your own SELECT.</div>
+    <details class="raw">
+      <summary>raw rows</summary>
+      <div id="table"></div>
+    </details>
+    <p class="hint">Read-only: only <code>SELECT</code>/<code>WITH</code> statements run.
+    Schema: <code>frames, images, detections, objects, ocr, presence_windows,
+    cooccurrence, relationships</code>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>EPIC-KITCHENS-100 videos (CC BY-NC-SA) · pipeline: YOLO-World ×3 + OCR + CLIP
+  instance embeddings · <a href="https://github.com/sanatdeshpande0/visual-sql">repo</a></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

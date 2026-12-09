@@ -1,0 +1,24 @@
+__pycache__/
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# model weights & caches (auto-downloaded)
+*.pt
+weights/
+
+# local databases and video data (rebuildable from source videos)
+*.db
+*.sqlite
+*.sqlite-journal
+data/
+uploads/
+# ...except the canned demo bundles, which ARE the published artifact
+!docs/data/
+!docs/data/*.sqlite
+!docs/data/*.mp4
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
