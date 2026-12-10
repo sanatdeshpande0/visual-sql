@@ -62,63 +62,98 @@ function guard(sql) {
   return { ok: true, sql: s };
 }
 
+/* ---------- NL templates (deterministic, prose-first) ---------- */
 const fmtT = (v) => (typeof v === "number" ? v.toFixed(0) + "s" : v);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const joinAnd = (items) =>
+  items.length <= 1 ? (items[0] || "")
+  : items.length === 2 ? `${items[0]} and ${items[1]}`
+  : items.slice(0, -1).join(", ") + ", and " + items[items.length - 1];
 
-/* ---------- NL templates (deterministic) ---------- */
 function summarize(question, cols, rows) {
-  if (!cols.length) return "Empty result.";
+  if (!cols.length) return "Nothing came back — the schema has nothing to say here.";
   const q = (question || "").toLowerCase();
   const col0 = cols[0].toLowerCase();
   const thing = q.match(/bottle|cup|mug|pan|knife/)?.[0] || "object";
 
+  // --- single-cell count ----------------------------------------------
   if (cols.length === 1 && rows.length === 1) {
     const v = rows[0][0];
     if (/count|how many|n_/.test(cols[0].toLowerCase() + q) && typeof v === "number") {
-      if (v === 0) return `No ${thing}s were detected in this video.`;
-      return `<b>${v}</b> distinct ${thing}${v === 1 ? "" : "s"}.`;
+      if (v === 0) return `I don't see any ${thing}s in this video.`;
+      if (v === 1) return `There's just one ${thing} in this video.`;
+      return `I count <b>${v}</b> distinct ${thing}s across the video.`;
     }
-    return `Answer: <b>${v}</b>.`;
+    return `The answer is <b>${v}</b>.`;
   }
 
+  // --- co-occurrence -----------------------------------------------------
   if (cols.length === 3 && /label_a/.test(cols[0]) && /shared/.test(cols[2])) {
-    const partners = rows.map((r) => {
-      const other = r[0] === thing ? r[1] : r[0];
-      return `${other} (<b>${r[2].toLocaleString()}</b> shared frames)`;
-    });
-    return `${thing[0].toUpperCase()}${thing.slice(1)} appears most often with: ` +
-           partners.slice(0, 6).join(", ") + (rows.length > 6 ? ", …" : "") + ".";
+    if (!rows.length) return `${thing[0].toUpperCase()}${thing.slice(1)} is mostly on its own.`;
+    const top = rows[0];
+    const partner = top[0] === thing ? top[1] : top[0];
+    let s = `The ${thing} shares the frame most often with the <b>${partner}</b> — ` +
+            `<b>${top[2].toLocaleString()}</b> frames together`;
+    if (rows.length > 1) {
+      const rest = rows.slice(1, 4).map((r) => {
+        const o = r[0] === thing ? r[1] : r[0];
+        return `the ${o} (${r[2].toLocaleString()})`;
+      });
+      s += ", then " + joinAnd(rest);
+    }
+    return s + ".";
   }
 
+  // --- spatial arrangements ---------------------------------------------
   if (cols.length === 4 && /rel_type/.test(cols[1].toLowerCase())) {
-    const arr = rows.map((r) => `${r[0]} <i>${r[1]}</i> ${r[2]} (<b>${r[3].toLocaleString()}</b>×)`);
-    return "Most frequent arrangements: " + arr.slice(0, 6).join(", ") +
-           (rows.length > 6 ? ", …" : "") + ".";
+    if (!rows.length) return "No stable spatial pattern jumps out.";
+    const ph = (r) => `the ${r[0]} ${r[1].replace(/_/g, " ")} the ${r[2]} (<b>${r[3].toLocaleString()}</b> frames)`;
+    if (rows.length === 1) return `The strongest pattern: ${ph(rows[0])}.`;
+    return `The most stable arrangements are ${ph(rows[0])}, and ${ph(rows[1])}` +
+           (rows.length > 2 ? ` — with ${plural(rows.length - 2, "more pattern")} close behind` : "") + ".";
   }
 
+  // --- OCR text -------------------------------------------------------------
+  if (col0 === "text") {
+    if (!rows.length) return "No readable text in the scene (OCR may be toggled off).";
+    if (rows.length === 1) return `The only readable text is “${rows[0][0]}”.`;
+    const items = rows.slice(0, 5).map((r) => `“${r[0]}” (${r[1]}×)`);
+    return `Readable text includes ${joinAnd(items)}` +
+           (rows.length > 5 ? `, among ${rows.length} distinct strings` : "") + ".";
+  }
+
+  // --- label + count listings -------------------------------------------
   if (cols.length >= 2 && /label|text/.test(col0) &&
       rows.every((r) => typeof r[1] === "number")) {
-    const items = rows.slice(0, 8).map((r) => `${r[0]} (<b>${r[1]}</b>)`);
-    const head = q.includes("top") || q.includes("most") ? "Top:" : "Breakdown:";
-    return `${head} ${items.join(", ")}${rows.length > 8 ? ", …" : ""}.`;
+    if (!rows.length) return "Nothing here — this extractor may be toggled off.";
+    const names = rows.map((r) => r[0]);
+    const counts = rows.map((r) => r[1]);
+    if (names.length === 1) return `Only the ${names[0]} shows up (${counts[0]} sightings).`;
+    const top3 = names.slice(0, 3).map((n, i) =>
+      i === 0 ? `the <b>${n}</b> (${counts[i]} sightings)` : `the ${n} (${counts[i]})`);
+    let s = `The most-seen objects are ${joinAnd(top3)}`;
+    if (names.length > 3)
+      s += `. Others include ${joinAnd(names.slice(3, 6).map((n, i) =>
+        `the ${n} (${counts[3 + i]})`))}`;
+    return s + ".";
   }
 
+  // --- time points / windows ----------------------------------------------
   const ti = cols.findIndex((c) => /^(t_enter|t_sec|t_first)$/.test(c.toLowerCase()));
-  if (ti >= 0 && rows.length <= 8) {
-    const span = /t_exit/i.test(cols[ti + 1] || "")
-      ? rows.map((r) => `${fmtT(r[ti])}–${fmtT(r[ti + 1])}`).join(", ")
-      : rows.map((r) => fmtT(r[ti])).join(", ");
-    return `Visible in ${plural(rows.length, "session")}: <b>${span}</b>.`;
+  if (ti >= 0) {
+    if (!rows.length) return `No sightings — either it isn't there, or the extractor that knows it is toggled off.`;
+    const spans = /t_exit/i.test(cols[ti + 1] || "")
+      ? rows.map((r) => `${fmtT(r[ti])} to ${fmtT(r[ti + 1])}`)
+      : rows.map((r) => fmtT(r[ti]));
+    if (spans.length === 1)
+      return `The ${thing} is visible once: from <b>${spans[0]}</b>.`;
+    if (spans.length <= 4)
+      return `The ${thing} comes and goes — visible from ${joinAnd(spans.map((x) => `<b>${x}</b>`))}.`;
+    return `The ${thing} appears in <b>${spans.length}</b> separate stretches, ` +
+           `first around <b>${spans[0].split(" to ")[0]}</b>.`;
   }
-  if (ti >= 0)
-    return `${thing[0].toUpperCase()}${thing.slice(1)} shows up in <b>${rows.length}</b> ` +
-           `moments — first at <b>${fmtT(rows[0][ti])}</b>.`;
 
-  if (col0 === "text")
-    return "Text visible: " + rows.slice(0, 8).map((r) => `“${r[0]}”`).join(", ")
-         + (rows.length > 8 ? ` (+${rows.length - 8} more)` : "") + ".";
-
-  return `Found <b>${rows.length}</b> matching rows (see raw).`;
+  return `Found <b>${rows.length}</b> matches — open the raw rows below to browse.`;
 }
 
 function renderTable(cols, rows) {
