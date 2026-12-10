@@ -8,6 +8,13 @@ const VIDEOS = [
   { id: "P03_114", name: "P03_114 · kitchen (EPIC)" },
 ];
 
+const EXTRACTORS = [
+  { id: "yw_kitchen", name: "kitchen-300 (YOLO-World)" },
+  { id: "yw_food",    name: "food/packaging (YOLO-World)" },
+  { id: "yw_coco",    name: "generic COCO (YOLO-World)" },
+  { id: "ocr",        name: "OCR (RapidOCR)" },
+];
+
 const PRESETS = [
   { rung: "rung 5", label: "how many distinct bottles?",
     sql: "SELECT COUNT(*) AS n_bottles FROM objects WHERE label = 'bottle';" },
@@ -23,11 +30,28 @@ const PRESETS = [
     sql: "SELECT text, COUNT(*) AS seen FROM ocr\nGROUP BY text ORDER BY seen DESC LIMIT 10;" },
 ];
 
-let SQL;            // sql.js module
-const dbs = {};     // id -> { db, meta }
+const SCHEMA_DOCS = {
+  frames: "one row per sampled second (video is parsed at 1 fps)",
+  images: "frame identity and dimensions",
+  detections: "bounding boxes from each YOLO-World vocabulary pass (extractor column says which)",
+  objects: "distinct physical objects — CLIP appearance embeddings, greedy clustering (τ=0.75), de-duped across re-entries",
+  objects_x: "same clustering but per extractor — this is what the extractor toggles rebuild from",
+  ocr: "in-scene text boxes (RapidOCR pass)",
+  presence_windows: "Tier-1 view: label presence sessions; gaps > 3s split",
+  cooccurrence: "Tier-1 view: label pairs seen in the same frame ≥3 times",
+  relationships: "spatial relations: left_of / right_of / above / below / near",
+  videos: "video metadata",
+};
+
+let SQL;
+const state = {};   // vid -> { base, work, meta }
 
 const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const activeExtractors = () =>
+  [...document.querySelectorAll("#extractors button.active")].map((b) => b.dataset.id);
 
+/* ---------- read-only guard (user SQL only) ---------- */
 function guard(sql) {
   let s = sql.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ")
              .trim().replace(/;+$/, "");
@@ -38,18 +62,16 @@ function guard(sql) {
   return { ok: true, sql: s };
 }
 
-function fmtT(v) { return (typeof v === "number" ? v.toFixed(0) + "s" : v); }
+const fmtT = (v) => (typeof v === "number" ? v.toFixed(0) + "s" : v);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/* Minimal NL templates — same idea as visual_sql/nlg.py */
-function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
-
+/* ---------- NL templates (deterministic) ---------- */
 function summarize(question, cols, rows) {
   if (!cols.length) return "Empty result.";
   const q = (question || "").toLowerCase();
   const col0 = cols[0].toLowerCase();
   const thing = q.match(/bottle|cup|mug|pan|knife/)?.[0] || "object";
 
-  // --- single-cell count ------------------------------------------------
   if (cols.length === 1 && rows.length === 1) {
     const v = rows[0][0];
     if (/count|how many|n_/.test(cols[0].toLowerCase() + q) && typeof v === "number") {
@@ -59,7 +81,6 @@ function summarize(question, cols, rows) {
     return `Answer: <b>${v}</b>.`;
   }
 
-  // --- co-occurrence (label_a, label_b, shared_frames) -------------------
   if (cols.length === 3 && /label_a/.test(cols[0]) && /shared/.test(cols[2])) {
     const partners = rows.map((r) => {
       const other = r[0] === thing ? r[1] : r[0];
@@ -69,14 +90,12 @@ function summarize(question, cols, rows) {
            partners.slice(0, 6).join(", ") + (rows.length > 6 ? ", …" : "") + ".";
   }
 
-  // --- spatial arrangements (label, rel_type, label, n) -----------------
   if (cols.length === 4 && /rel_type/.test(cols[1].toLowerCase())) {
     const arr = rows.map((r) => `${r[0]} <i>${r[1]}</i> ${r[2]} (<b>${r[3].toLocaleString()}</b>×)`);
     return "Most frequent arrangements: " + arr.slice(0, 6).join(", ") +
            (rows.length > 6 ? ", …" : "") + ".";
   }
 
-  // --- label + count listings (top objects, breakdowns) ------------------
   if (cols.length >= 2 && /label|text/.test(col0) &&
       rows.every((r) => typeof r[1] === "number")) {
     const items = rows.slice(0, 8).map((r) => `${r[0]} (<b>${r[1]}</b>)`);
@@ -84,7 +103,6 @@ function summarize(question, cols, rows) {
     return `${head} ${items.join(", ")}${rows.length > 8 ? ", …" : ""}.`;
   }
 
-  // --- list of time points / windows ------------------------------------
   const ti = cols.findIndex((c) => /^(t_enter|t_sec|t_first)$/.test(c.toLowerCase()));
   if (ti >= 0 && rows.length <= 8) {
     const span = /t_exit/i.test(cols[ti + 1] || "")
@@ -96,7 +114,6 @@ function summarize(question, cols, rows) {
     return `${thing[0].toUpperCase()}${thing.slice(1)} shows up in <b>${rows.length}</b> ` +
            `moments — first at <b>${fmtT(rows[0][ti])}</b>.`;
 
-  // --- text list (OCR) ----------------------------------------------------
   if (col0 === "text")
     return "Text visible: " + rows.slice(0, 8).map((r) => `“${r[0]}”`).join(", ")
          + (rows.length > 8 ? ` (+${rows.length - 8} more)` : "") + ".";
@@ -106,7 +123,6 @@ function summarize(question, cols, rows) {
 
 function renderTable(cols, rows) {
   if (!cols.length) { $("#table").innerHTML = "<em>no rows</em>"; return; }
-  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let h = "<table><tr>" + cols.map((c) => `<th>${esc(c)}</th>`).join("") + "</tr>";
   for (const r of rows.slice(0, 100))
     h += "<tr>" + r.map((v) => `<td>${esc(v ?? "NULL")}</td>`).join("") + "</tr>";
@@ -115,38 +131,130 @@ function renderTable(cols, rows) {
   $("#table").innerHTML = h;
 }
 
+/* ---------- working copy with extractor toggles ---------- */
+function rebuild(v) {
+  const st = state[v.id];
+  st.work = new SQL.Database(st.base.export());
+  const on = activeExtractors();
+  if (on.length === EXTRACTORS.length) {   // all on: pristine copy
+    st.workMeta = st.meta;
+    return;
+  }
+  const w = st.work;
+  const list = on.map((e) => `'${e}'`).join(",");
+  const detExts = on.filter((e) => e !== "ocr");
+  const dlist = detExts.map((e) => `'${e}'`).join(",");
+  w.run(`DELETE FROM detections WHERE extractor NOT IN (${dlist})`);
+  if (!on.includes("ocr")) w.run("DELETE FROM ocr");
+  w.run(`DELETE FROM presence_windows WHERE extractor NOT IN (${dlist})`);
+  w.run(`DELETE FROM relationships WHERE det1_id NOT IN (SELECT id FROM detections)
+         OR det2_id NOT IN (SELECT id FROM detections)`);
+  w.run(`DROP TABLE cooccurrence`);
+  w.run(`CREATE TABLE cooccurrence AS
+         SELECT a.label AS label_a, b.label AS label_b, COUNT(*) AS shared_frames
+         FROM detections a JOIN detections b
+           ON a.image_id = b.image_id AND a.label < b.label
+         GROUP BY a.label, b.label HAVING COUNT(*) >= 3
+         ORDER BY 3 DESC LIMIT 500`);
+  w.run(`DROP TABLE objects`);
+  w.run(`CREATE TABLE objects AS
+         SELECT object_id, label, t_first, t_last, n_sightings
+         FROM objects_x WHERE extractor IN (${dlist})`);
+  const cnt = (t) => w.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0];
+  st.workMeta = {
+    detections: cnt("detections"), objects: cnt("objects"),
+    ocr: on.includes("ocr") ? cnt("ocr") : 0,
+    windows: cnt("presence_windows"),
+  };
+}
+
+function metaLine(v, m, filtered) {
+  const off = EXTRACTORS.filter((e) => !activeExtractors().includes(e.id))
+    .map((e) => e.id);
+  const note = filtered && off.length
+    ? `\nextractors OFF: ${off.join(", ")} — schema rebuilt without them`
+    : "\nall extractors on";
+  return `${v.id}.sqlite — the real pipeline output\n` +
+    `${m.detections} detections · ${m.objects} distinct objects · ` +
+    `${m.ocr} OCR boxes · ${m.windows} presence windows${note}`;
+}
+
+/* ---------- schema inspector ---------- */
+function inspect(source) {
+  const vid = document.querySelector("#picker button.active")?.dataset.id;
+  const st = state[vid];
+  if (!st) return;
+  const db = st.work;
+  const out = $("#schema_out");
+  document.querySelectorAll("#schema-chips button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.src === source));
+
+  if (source === "views") {
+    const tables = db.exec(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")[0]
+      .values.map((r) => r[0]);
+    let h = "<table><tr><th>table</th><th>rows</th><th>what it is</th></tr>";
+    for (const t of tables) {
+      const n = db.exec(`SELECT COUNT(*) FROM "${t}"`)[0].values[0][0];
+      h += `<tr><td>${esc(t)}</td><td>${n.toLocaleString()}</td><td>${esc(SCHEMA_DOCS[t] || "")}</td></tr>`;
+    }
+    out.innerHTML = h + "</table>";
+    return;
+  }
+  if (source === "ocr") {
+    const r = db.exec(
+      "SELECT text, COUNT(*) c FROM ocr GROUP BY text ORDER BY c DESC LIMIT 15");
+    out.innerHTML = r.length
+      ? tableHtml(r[0].columns, r[0].values)
+      : "<em>no OCR rows (extractor off?)</em>";
+    return;
+  }
+  const r = db.exec(
+    "SELECT label, COUNT(*) AS sightings, ROUND(AVG(confidence), 2) AS avg_conf " +
+    "FROM detections WHERE extractor = ? GROUP BY label ORDER BY sightings DESC LIMIT 15",
+    [source]);
+  out.innerHTML = r.length
+    ? tableHtml(r[0].columns, r[0].values)
+    : "<em>no rows for this extractor (toggled off?)</em>";
+}
+
+function tableHtml(cols, rows) {
+  let h = "<table><tr>" + cols.map((c) => `<th>${esc(c)}</th>`).join("") + "</tr>";
+  for (const r of rows)
+    h += "<tr>" + r.map((v) => `<td>${esc(v)}</td>`).join("") + "</tr>";
+  return h + "</table>";
+}
+
+/* ---------- video loading + run ---------- */
 async function loadVideo(v) {
   document.querySelectorAll("#picker button").forEach((b) =>
     b.classList.toggle("active", b.dataset.id === v.id));
   $("#player").src = `data/${v.id}.mp4`;
   $("#meta").textContent = "loading database…";
   $("#sql").value = PRESETS[0].sql;
-  if (!dbs[v.id]) {
+  if (!state[v.id]) {
     const buf = await (await fetch(`data/${v.id}.sqlite`)).arrayBuffer();
-    const db = new SQL.Database(new Uint8Array(buf));
-    const meta = {};
-    meta.objects = db.exec("SELECT COUNT(*) FROM objects")[0].values[0][0];
-    meta.detections = db.exec("SELECT COUNT(*) FROM detections")[0].values[0][0];
-    meta.ocr = db.exec("SELECT COUNT(*) FROM ocr")[0].values[0][0];
-    meta.windows = db.exec("SELECT COUNT(*) FROM presence_windows")[0].values[0][0];
-    dbs[v.id] = { db, meta };
+    const base = new SQL.Database(new Uint8Array(buf));
+    const cnt = (t) => base.exec(`SELECT COUNT(*) FROM ${t}`)[0].values[0][0];
+    state[v.id] = {
+      base,
+      meta: { detections: cnt("detections"), objects: cnt("objects"),
+              ocr: cnt("ocr"), windows: cnt("presence_windows") },
+    };
   }
-  const m = dbs[v.id].meta;
-  $("#meta").textContent =
-    `${v.id}.sqlite — the real pipeline output\n` +
-    `${m.detections} detections · ${m.objects} distinct objects · ` +
-    `${m.ocr} OCR boxes · ${m.windows} presence windows`;
+  rebuild(v);
+  $("#meta").textContent = metaLine(v, state[v.id].workMeta, true);
   $("#answer").innerHTML = "Ask something — or press <b>Run</b> on the prefilled query.";
 }
 
 function run() {
-  const active = document.querySelector("#picker button.active");
-  const entry = dbs[active?.dataset.id];
-  if (!entry) return;
+  const vid = document.querySelector("#picker button.active")?.dataset.id;
+  const st = state[vid];
+  if (!st) return;
   const g = guard($("#sql").value);
   if (!g.ok) { $("#answer").textContent = "Blocked: " + g.error; return; }
   let res;
-  try { res = entry.db.exec(g.sql); }
+  try { res = st.work.exec(g.sql); }
   catch (e) { $("#answer").textContent = "SQL error: " + e.message; return; }
   const cols = res.length ? res[0].columns : [];
   const rows = res.length ? res[0].values : [];
@@ -156,28 +264,49 @@ function run() {
   document.querySelector(".raw").open = true;
 }
 
+/* ---------- init ---------- */
 (async function init() {
   SQL = await initSqlJs({
     locateFile: (f) =>
       `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${f}`,
   });
-  const picker = $("#picker");
   for (const v of VIDEOS) {
     const b = document.createElement("button");
     b.textContent = v.name; b.dataset.id = v.id;
     b.onclick = () => loadVideo(v);
-    picker.appendChild(b);
+    $("#picker").appendChild(b);
   }
-  const presets = $("#presets");
   for (const p of PRESETS) {
     const b = document.createElement("button");
     b.textContent = `${p.rung} · ${p.label}`;
     b.onclick = () => { $("#sql").value = p.sql; run(); };
-    presets.appendChild(b);
+    $("#presets").appendChild(b);
+  }
+  for (const e of EXTRACTORS) {
+    const b = document.createElement("button");
+    b.textContent = e.name; b.dataset.id = e.id;
+    b.classList.add("active");
+    b.onclick = () => {
+      b.classList.toggle("active");
+      const vid = document.querySelector("#picker button.active")?.dataset.id;
+      const v = VIDEOS.find((x) => x.id === vid);
+      rebuild(v);
+      $("#meta").textContent = metaLine(v, state[vid].workMeta, true);
+      if ($("#sql").value.trim()) run();
+    };
+    $("#extractors").appendChild(b);
+  }
+  for (const src of ["yw_kitchen", "yw_food", "yw_coco", "ocr", "views"]) {
+    const b = document.createElement("button");
+    b.textContent = src === "views" ? "views + tables" : src;
+    b.dataset.src = src;
+    b.onclick = () => inspect(src);
+    $("#schema-chips").appendChild(b);
   }
   $("#run").onclick = run;
   $("#sql").addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run();
   });
   await loadVideo(VIDEOS[0]);
+  inspect("views");
 })();

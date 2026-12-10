@@ -138,8 +138,16 @@ def _flush(conn, ids, crops):
     return len(ids)
 
 
-def cluster(db_path, tau=TAU, max_gap=MAX_GAP_S, on_progress=None):
-    """Assign detections.object_id. Returns n objects."""
+def cluster(db_path, tau=TAU, max_gap=MAX_GAP_S, on_progress=None,
+            extractor=None):
+    """Assign detections.object_id. Returns n objects.
+
+    extractor=None (default): cluster across all extractors, write the
+    canonical `objects` table, stamp detections.object_id.
+    extractor=<name>: cluster only that extractor's detections and write
+    `objects_x(object_id, label, extractor, ...)` with a disjoint id space —
+    used to support per-extractor toggling in the static demo.
+    """
     conn = sqlite3.connect(db_path)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(detections)")}
     if "object_id" not in cols:
@@ -148,24 +156,38 @@ def cluster(db_path, tau=TAU, max_gap=MAX_GAP_S, on_progress=None):
     conn.execute(
         "CREATE TABLE IF NOT EXISTS embeddings ("
         " det_id INTEGER PRIMARY KEY, vec BLOB NOT NULL)")
-    conn.execute("CREATE TABLE IF NOT EXISTS objects ("
-                 " object_id INTEGER PRIMARY KEY, label TEXT NOT NULL,"
-                 " t_first REAL, t_last REAL, n_sightings INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS instance_meta (k TEXT, v TEXT)")
-    conn.execute("DELETE FROM objects")          # stale rows from prior taus
-    conn.execute("UPDATE detections SET object_id = NULL")
+    if extractor is None:
+        conn.execute("CREATE TABLE IF NOT EXISTS objects ("
+                     " object_id INTEGER PRIMARY KEY, label TEXT NOT NULL,"
+                     " t_first REAL, t_last REAL, n_sightings INTEGER)")
+        conn.execute("DELETE FROM objects")      # stale rows from prior taus
+        conn.execute("UPDATE detections SET object_id = NULL")
+    else:
+        conn.execute("CREATE TABLE IF NOT EXISTS objects_x ("
+                     " object_id INTEGER PRIMARY KEY, label TEXT NOT NULL,"
+                     " extractor TEXT NOT NULL,"
+                     " t_first REAL, t_last REAL, n_sightings INTEGER)")
+        conn.execute("DELETE FROM objects_x WHERE extractor = ?",
+                     (extractor,))
     conn.commit()
     embed_missing(db_path, on_progress)
+    ext_clause = "" if extractor is None else " AND d.extractor = ?"
+    ext_args = () if extractor is None else (extractor,)
     labels = [r[0] for r in conn.execute(
-        "SELECT DISTINCT label FROM detections WHERE confidence >= 0.1")]
+        "SELECT DISTINCT d.label FROM detections d WHERE "
+        "d.confidence >= 0.1" + ext_clause, ext_args)]
     n_objects = 0
+    if extractor is not None:
+        base = conn.execute(
+            "SELECT COALESCE(MAX(object_id), -1) FROM objects_x").fetchone()[0]
+        n_objects = base + 1
     for label in labels:
         rows = conn.execute(
             "SELECT d.id, fr.t_sec, e.vec FROM detections d "
             "JOIN frames fr ON fr.image_id = d.image_id "
             "JOIN embeddings e ON e.det_id = d.id "
-            "WHERE d.label = ? AND d.confidence >= 0.1 "
-            "ORDER BY fr.t_sec", (label,)).fetchall()
+            "WHERE d.label = ? AND d.confidence >= 0.1" + ext_clause +
+            " ORDER BY fr.t_sec", (label,) + ext_args).fetchall()
         if not rows:
             continue
         centroids = []   # (vec float16->float32 normalized, t_last)
@@ -191,9 +213,6 @@ def cluster(db_path, tau=TAU, max_gap=MAX_GAP_S, on_progress=None):
         # object_ids are global: offset by current max
         base = n_objects
         local_of = dict(assign)
-        conn.executemany(
-            "UPDATE detections SET object_id = ? WHERE id = ?",
-            [(base + local, det_id) for det_id, local in assign])
         # aggregate objects
         agg = {}
         for det_id, t, _ in rows:
@@ -201,14 +220,24 @@ def cluster(db_path, tau=TAU, max_gap=MAX_GAP_S, on_progress=None):
             o[0] = min(o[0], t)
             o[1] = max(o[1], t)
             o[2] += 1
-        conn.executemany(
-            "INSERT OR REPLACE INTO objects VALUES (?,?,?,?,?)",
-            [(oid, label, a[0], a[1], a[2]) for oid, a in agg.items()])
+        if extractor is None:
+            conn.executemany(
+                "UPDATE detections SET object_id = ? WHERE id = ?",
+                [(base + local, det_id) for det_id, local in assign])
+            conn.executemany(
+                "INSERT OR REPLACE INTO objects VALUES (?,?,?,?,?)",
+                [(oid, label, a[0], a[1], a[2]) for oid, a in agg.items()])
+        else:
+            conn.executemany(
+                "INSERT OR REPLACE INTO objects_x VALUES (?,?,?,?,?,?)",
+                [(oid, label, extractor, a[0], a[1], a[2])
+                 for oid, a in agg.items()])
         n_objects += len(centroids)
         if on_progress:
             on_progress(f"instances: {label} -> {len(centroids)}")
-    conn.execute("INSERT OR REPLACE INTO instance_meta VALUES ('tau', ?)",
-                 (str(tau),))
+    if extractor is None:
+        conn.execute("INSERT OR REPLACE INTO instance_meta VALUES "
+                     "('tau', ?)", (str(tau),))
     conn.commit()
     conn.close()
     return n_objects

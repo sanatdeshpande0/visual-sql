@@ -30,7 +30,10 @@ textarea { flex:1; background:#101114; color:var(--fg); border:1px solid var(--l
 .answer b { color:var(--accent); }
 .ladder { color:var(--dim); font-size:12.5px; margin-bottom:10px; }
 .ladder ul { margin:6px 0; padding-left:18px; }
+.ladder p { margin:6px 0; }
 .ladder summary { cursor:pointer; color:var(--fg); }
+.schema-out { margin-top:10px; max-height:320px; overflow:auto; font-size:12.5px; }
+.schema-out table { font-size:12px; }
 .raw { margin-top:8px; color:var(--dim); font-size:13px; }
 .raw summary { cursor:pointer; }
 #table { overflow-x:auto; margin-top:8px; }

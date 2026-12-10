@@ -21,24 +21,50 @@
     <div id="picker" class="chips"></div>
     <video id="player" controls playsinline preload="metadata"></video>
     <div id="meta" class="meta"></div>
+
+    <h2 style="margin-top:18px">extractors · toggle to see what each contributes</h2>
+    <div id="extractors" class="chips"></div>
+    <p class="hint">Toggling one off rebuilds the schema without it, live —
+    the same query then shows the blind spot. (Object identity is re-derived
+    from the per-extractor clusters.)</p>
+
+    <h2 style="margin-top:18px">inspect the schema</h2>
+    <div id="schema-chips" class="chips"></div>
+    <div id="schema_out" class="schema-out"></div>
   </section>
 
   <section class="right">
     <h2>2 · ask a question</h2>
     <details class="ladder">
       <summary>what do the rung labels mean?</summary>
+      <p>The project climbs a ladder of capabilities. Interactive queries on
+      this site are marked with the rung they demonstrate; two rungs are
+      offline experiments (notebooks, not demo buttons) because they measure
+      the system rather than serve it:</p>
       <ul>
-        <li><b>rung 1</b> — raw video schema: per-frame detections, spatial
-        relations (left_of / near / above…)</li>
-        <li><b>rung 3</b> — schema federation: multiple vision vocabularies +
-        OCR, joined on a shared frame id</li>
+        <li><b>rung 0</b> — still-image prototype (app.py in the repo).</li>
+        <li><b>rung 1</b> — video schema: per-frame detections at 1 fps +
+        spatial relations (left_of / near / above…).</li>
+        <li><b>rung 2 · offline</b> — ground-truth eval vs EPIC narrations:
+        kitchen-vocab narration recall measured per extractor and
+        confidence threshold. This is what makes the other rungs claims
+        rather than vibes.</li>
+        <li><b>rung 3</b> — schema federation: three YOLO-World vocabularies
+        + OCR, joined on a shared frame id, so one query crosses all of
+        them.</li>
+        <li><b>rung 4 · offline</b> — event anticipation on the factorized
+        state (TabPFN vs GBM vs logistic regression): predict the next verb
+        from current state. Headline negative result: predictor class is
+        irrelevant — the binding constraint is state factorization, not the
+        model. Motion tracking (rung 4a) was falsified outright: at 1 fps
+        egocentric, geometry carries no identity information.</li>
         <li><b>rung 5</b> — instance identity: CLIP appearance embeddings
-        de-dup objects across re-entries, so counting means counting</li>
-        <li><b>rung 5b</b> — Tier-1 views: raw detections pre-compiled into
-        presence sessions, so time questions don't rescan the log</li>
+        cluster sightings into distinct physical objects, de-duped across
+        re-entries. Counting finally means counting.</li>
+        <li><b>rung 5b</b> — Tier-1 views: raw detection logs pre-compiled
+        into presence sessions and co-occurrence pairs, so time/companionship
+        questions don't rescan the raw log.</li>
       </ul>
-      <p>(Rungs 2/4 — ground-truth eval and event anticipation — are
-      experiment notebooks, not demo queries; see the repo.)</p>
     </details>
     <div id="presets" class="chips"></div>
     <div class="sqlrow">
@@ -50,15 +76,14 @@
       <summary>raw rows</summary>
       <div id="table"></div>
     </details>
-    <p class="hint">Read-only: only <code>SELECT</code>/<code>WITH</code> statements run.
-    Schema: <code>frames, images, detections, objects, ocr, presence_windows,
-    cooccurrence, relationships</code>.</p>
+    <p class="hint">Read-only: only <code>SELECT</code>/<code>WITH</code> statements run.</p>
   </section>
 </main>
 
 <footer>
-  <p>EPIC-KITCHENS-100 videos (CC BY-NC-SA) · pipeline: YOLO-World ×3 + OCR + CLIP
-  instance embeddings · <a href="https://github.com/sanatdeshpande0/visual-sql">repo</a></p>
+  <p>EPIC-KITCHENS-100 videos (CC BY-NC-SA) · pipeline: YOLO-World ×3 (one model,
+  three vocabularies) + RapidOCR + CLIP ViT-B/32 instance embeddings ·
+  <a href="https://github.com/sanatdeshpande0/visual-sql">repo</a></p>
 </footer>
 
 <script src="app.js"></script>
