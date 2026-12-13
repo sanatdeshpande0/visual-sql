@@ -215,6 +215,34 @@ function metaLine(v, m, filtered) {
 }
 
 /* ---------- schema inspector ---------- */
+let inspectTable = null;   // { name, offset } when browsing a table's rows
+const PAGE = 50;
+
+function showTable(name, offset) {
+  const vid = document.querySelector("#picker button.active")?.dataset.id;
+  const st = state[vid];
+  if (!st) return;
+  inspectTable = { name, offset };
+  const db = st.work;
+  const n = db.exec(`SELECT COUNT(*) FROM "${name}"`)[0].values[0][0];
+  const res = db.exec(`SELECT * FROM "${name}" LIMIT ${PAGE} OFFSET ${offset}`)[0];
+  const cols = res ? res.columns : [];
+  const rows = res ? res.values : [];
+  const pages = Math.max(1, Math.ceil(n / PAGE));
+  const cur = Math.floor(offset / PAGE) + 1;
+  let h = `<div class="browse-bar">`;
+  h += `<button onclick="inspect('views')" class="mini">← all tables</button> `;
+  h += `<b>${esc(name)}</b> — ${n.toLocaleString()} rows · page ${cur}/${pages} `;
+  if (cur > 1) h += `<button class="mini" onclick="showTable('${name}', ${offset - PAGE})">← prev</button> `;
+  if (cur < pages) h += `<button class="mini" onclick="showTable('${name}', ${offset + PAGE})">next →</button>`;
+  h += `</div>`;
+  h += `<p class="hint">${esc(SCHEMA_DOCS[name] || "")}</p>`;
+  h += tableHtml(cols, rows);
+  if (rows.length === PAGE)
+    h += `<p class="hint">showing ${PAGE} rows — use next/prev to browse all ${n.toLocaleString()}.</p>`;
+  $("#schema_out").innerHTML = h;
+}
+
 function inspect(source) {
   const vid = document.querySelector("#picker button.active")?.dataset.id;
   const st = state[vid];
@@ -223,6 +251,7 @@ function inspect(source) {
   const out = $("#schema_out");
   document.querySelectorAll("#schema-chips button").forEach((b) =>
     b.classList.toggle("active", b.dataset.src === source));
+  inspectTable = null;
 
   if (source === "views") {
     const tables = db.exec(
@@ -231,9 +260,11 @@ function inspect(source) {
     let h = "<table><tr><th>table</th><th>rows</th><th>what it is</th></tr>";
     for (const t of tables) {
       const n = db.exec(`SELECT COUNT(*) FROM "${t}"`)[0].values[0][0];
-      h += `<tr><td>${esc(t)}</td><td>${n.toLocaleString()}</td><td>${esc(SCHEMA_DOCS[t] || "")}</td></tr>`;
+      h += `<tr><td><button class="mini" onclick="showTable('${t}', 0)">${esc(t)}</button></td>` +
+           `<td>${n.toLocaleString()}</td><td>${esc(SCHEMA_DOCS[t] || "")}</td></tr>`;
     }
-    out.innerHTML = h + "</table>";
+    out.innerHTML = h + "</table>" +
+      `<p class="hint">click a table name to browse its rows.</p>`;
     return;
   }
   if (source === "ocr") {
@@ -328,6 +359,10 @@ function run() {
       rebuild(v);
       $("#meta").textContent = metaLine(v, state[vid].workMeta, true);
       if ($("#sql").value.trim()) run();
+      // keep the inspector consistent with the rebuilt schema
+      if (inspectTable) showTable(inspectTable.name, inspectTable.offset);
+      else if (document.querySelector("#schema-chips button.active"))
+        inspect(document.querySelector("#schema-chips button.active").dataset.src);
     };
     $("#extractors").appendChild(b);
   }
