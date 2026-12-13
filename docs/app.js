@@ -330,6 +330,54 @@ function run() {
   document.querySelector(".raw").open = true;
 }
 
+/* ---------- random frame peek: what did the models see at second t? ---------- */
+const EXT_COLORS = {
+  yw_kitchen: "#7cc4ff", yw_food: "#ffd27c",
+  yw_coco: "#8affa1", ocr: "#ff9ecb",
+};
+
+function framePeek() {
+  const vid = document.querySelector("#picker button.active")?.dataset.id;
+  const st = state[vid];
+  if (!st) return;
+  const db = st.work;
+  const fr = db.exec("SELECT t_sec, image_id FROM frames ORDER BY RANDOM() LIMIT 1")[0];
+  if (!fr) return;
+  const t = fr.values[0][0], imageId = fr.values[0][1];
+  $("#player").currentTime = t;
+
+  const img = db.exec("SELECT width, height FROM images WHERE id = ?", [imageId])[0];
+  const W = img ? img.values[0][0] : 1, H = img ? img.values[0][1] : 1;
+  const dets = db.exec(
+    "SELECT label, confidence, x1, y1, x2, y2, extractor FROM detections " +
+    "WHERE image_id = ? ORDER BY confidence DESC", [imageId]);
+  const ocrs = db.exec(
+    "SELECT text, confidence, x1, y1, x2, y2 FROM ocr WHERE image_id = ?",
+    [imageId]);
+
+  let h = "";
+  const addBox = (label, conf, x1, y1, x2, y2, color) => {
+    h += `<div class="box" style="left:${(x1 / W * 100).toFixed(2)}%;` +
+         `top:${(y1 / H * 100).toFixed(2)}%;` +
+         `width:${((x2 - x1) / W * 100).toFixed(2)}%;` +
+         `height:${((y2 - y1) / H * 100).toFixed(2)}%;border-color:${color}">` +
+         `<span style="background:${color}">${esc(label)} ${(conf * 100).toFixed(0)}%</span></div>`;
+  };
+  for (const r of (dets ? dets[0].values : []))
+    addBox(r[0], r[1], r[2], r[3], r[4], r[5], EXT_COLORS[r[6]] || "#fff");
+  for (const r of (ocrs ? ocrs[0].values : []))
+    addBox("“" + r[0] + "”", r[1], r[2], r[3], r[4], r[5], EXT_COLORS.ocr);
+  $("#overlay").innerHTML = h;
+
+  const nd = dets ? dets[0].values.length : 0;
+  const no = ocrs ? ocrs[0].values.length : 0;
+  const top = (dets ? dets[0].values.slice(0, 5) : [])
+    .map((r) => `${r[0]} ${(r[1] * 100).toFixed(0)}%`).join(", ");
+  $("#peek-info").textContent =
+    `frame @ ${fmtT(t)} — ${nd} detections, ${no} OCR boxes` +
+    (nd ? `\ntop hits: ${top}` : "");
+}
+
 /* ---------- init ---------- */
 (async function init() {
   SQL = await initSqlJs({
@@ -374,6 +422,7 @@ function run() {
     $("#schema-chips").appendChild(b);
   }
   $("#run").onclick = run;
+  $("#peek").onclick = framePeek;
   $("#sql").addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run();
   });

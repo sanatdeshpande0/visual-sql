@@ -13,7 +13,17 @@ h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px;
      color:var(--dim); margin:8px 0 10px; }
 .left, .right { background:var(--panel); border:1px solid var(--line);
      border-radius:12px; padding:16px; }
-video { width:100%; border-radius:8px; background:#000; margin-top:12px; }
+.playerwrap { position:relative; margin-top:12px; }
+video { width:100%; border-radius:8px; background:#000; display:block; }
+#overlay { position:absolute; inset:0; pointer-events:none; }
+#overlay .box { position:absolute; border:1.5px solid; border-radius:2px; }
+#overlay .box span { position:absolute; top:-14px; left:0; font-size:9.5px;
+     line-height:1; padding:1px 4px; border-radius:2px 2px 2px 0;
+     color:#0b0d10; white-space:nowrap; }
+.peek { margin-top:10px; background:#232529; color:var(--fg);
+     border:1px solid var(--line); border-radius:8px; padding:6px 14px;
+     cursor:pointer; font-size:13px; }
+.peek:hover { border-color:var(--accent); color:var(--accent); }
 .meta { color:var(--dim); font-size:13px; margin-top:10px; white-space:pre-line; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; }
 .chips button { background:#232529; color:var(--fg); border:1px solid var(--line);

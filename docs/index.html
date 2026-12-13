@@ -19,7 +19,12 @@
   <section class="left">
     <h2>1 · pick a video</h2>
     <div id="picker" class="chips"></div>
-    <video id="player" controls playsinline preload="metadata"></video>
+    <div id="playerwrap" class="playerwrap">
+      <video id="player" controls playsinline preload="metadata"></video>
+      <div id="overlay"></div>
+    </div>
+    <button id="peek" class="peek">🔍 peek at a random parsed frame</button>
+    <div id="peek-info" class="meta"></div>
     <div id="meta" class="meta"></div>
 
     <h2 style="margin-top:18px">extractors · toggle to see what each contributes</h2>
