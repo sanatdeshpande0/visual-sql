@@ -42,30 +42,33 @@
     <h2>2 · ask a question</h2>
     <details class="ladder">
       <summary>what do the rung labels mean?</summary>
-      <p>The project climbs a ladder of capabilities. Interactive queries on
-      this site are marked with the rung they demonstrate. Two rungs are
-      offline experiments (notebooks, not demo buttons) because they measure
-      the system rather than serve it:</p>
+      <p>The project climbs a ladder of capabilities. The queries on this
+      site are marked with the rung they demonstrate. Two rungs are offline
+      experiments (notebooks, not demo buttons) since they measure the
+      system instead of serving it:</p>
       <ul>
         <li><b>rung 0</b>: still-image prototype (app.py in the repo).</li>
         <li><b>rung 1</b>: video schema: per-frame detections at 1 fps +
         spatial relations (left_of / near / above…).</li>
-        <li><b>rung 2 · offline</b>: ground-truth eval vs EPIC narrations:
-        kitchen-vocab narration recall measured per extractor and
-        confidence threshold. This is what makes the other rungs claims
-        rather than vibes.</li>
+        <li><b>rung 2 · offline</b>: using ground-truth eval vs EPIC
+        narrations, the kitchen-vocab narration recall was measured per
+        extractor and confidence threshold. This is what makes the other
+        rungs' claims more than vibes.</li>
         <li><b>rung 3</b>: schema federation: three YOLO-World vocabularies
-        + OCR, joined on a shared frame id, so one query crosses all of
-        them.</li>
+        + OCR populate our schema using a shared frame id, such that one
+        query may address all of them.</li>
         <li><b>rung 4 · offline</b>: event anticipation on the factorized
         state (TabPFN vs GBM vs logistic regression): predict the next verb
-        from current state. Headline negative result: predictor class is
-        irrelevant. The binding constraint is state factorization, not the
-        model. Motion tracking (rung 4a) was falsified outright: at 1 fps
-        egocentric, geometry carries no identity information.</li>
+        from current state. The constraint turned out to be the state
+        factorization, not the predictor: heavier models and richer
+        features added nothing, and some dynamics (pouring, shaking) are
+        invisible to a detector-based state. Motion tracking (rung 4a) was
+        falsified outright: at 1 fps with egocentric views the geometry
+        carries no identity information.</li>
         <li><b>rung 5</b>: instance identity: CLIP appearance embeddings
         cluster sightings into distinct physical objects, de-duped across
-        re-entries. Counting finally means counting.</li>
+        re-entries. This allows counting queries to return realistic
+        results.</li>
         <li><b>rung 5b</b>: Tier-1 views: raw detection logs pre-compiled
         into presence sessions and co-occurrence pairs, so time/companionship
         questions don't rescan the raw log.</li>
