@@ -47,24 +47,21 @@
       experiments (notebooks, not demo buttons) since they measure the
       system instead of serving it:</p>
       <ul>
-        <li><b>rung 0</b> is the still-image prototype (app.py in the repo).</li>
+        <li><b>rung 0</b> is the still-image prototype.</li>
         <li><b>rung 1</b> is the video schema, per-frame detections at 1 fps
         plus spatial relations (left_of / near / above…).</li>
-        <li><b>rung 2 · offline</b> is the ground-truth eval against the EPIC
+        <li><b>rung 2 · (offline)</b> is the ground-truth eval against the EPIC
         narrations. Kitchen-vocab narration recall was measured per
-        extractor and confidence threshold. This is what makes the other
-        rungs' claims more than vibes.</li>
+        extractor and confidence threshold.</li>
         <li><b>rung 3</b> is schema federation. Three YOLO-World vocabularies
         and OCR populate our schema through a shared frame id, so one
         query can address all of them.</li>
-        <li><b>rung 4 · offline</b> is event anticipation on the factorized
-        state (TabPFN vs GBM vs logistic regression), predicting the next
-        verb from the current state. The constraint turned out to be the state
-        factorization, not the predictor: heavier models and richer
-        features added nothing, and some dynamics (pouring, shaking) are
-        invisible to a detector-based state. Motion tracking (rung 4a) was
-        falsified outright: at 1 fps with egocentric views the geometry
-        carries no identity information.</li>
+        <li><b>rung 4 · (offline)</b> is event anticipation on the factorized
+        state (TabPFN vs GBM vs logistic regression) attempting to predict
+        the next verb from the current state. Richer features from
+        extractors and heavier predictors did not improve results, implying
+        that extractor-based featurization is insufficient for event
+        prediction.</li>
         <li><b>rung 5</b> is instance identity. CLIP appearance embeddings
         cluster sightings into distinct physical objects, de-duped across
         re-entries, so counting queries return realistic results.</li>
