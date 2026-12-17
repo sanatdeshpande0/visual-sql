@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visual SQL — query a video like a database</title>
+<title>Visual SQL: query a video like a database</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
 </head>
@@ -11,7 +11,7 @@
 <header>
   <h1>Visual SQL</h1>
   <p class="tagline">A kitchen video is parsed by several vision models into one SQLite
-  schema — then you query it in plain SQL, in your browser. No server; the database
+  schema, then you query it in plain SQL, in your browser. No server. The database
   files below are the real artifacts produced by the pipeline.</p>
 </header>
 
@@ -29,8 +29,8 @@
 
     <h2 style="margin-top:18px">extractors · toggle to see what each contributes</h2>
     <div id="extractors" class="chips"></div>
-    <p class="hint">Toggling one off rebuilds the schema without it, live —
-    the same query then shows the blind spot. (Object identity is re-derived
+    <p class="hint">Toggling one off rebuilds the schema without it, live.
+    The same query then shows the blind spot. (Object identity is re-derived
     from the per-extractor clusters.)</p>
 
     <h2 style="margin-top:18px">inspect the schema</h2>
@@ -43,30 +43,30 @@
     <details class="ladder">
       <summary>what do the rung labels mean?</summary>
       <p>The project climbs a ladder of capabilities. Interactive queries on
-      this site are marked with the rung they demonstrate; two rungs are
+      this site are marked with the rung they demonstrate. Two rungs are
       offline experiments (notebooks, not demo buttons) because they measure
       the system rather than serve it:</p>
       <ul>
-        <li><b>rung 0</b> — still-image prototype (app.py in the repo).</li>
-        <li><b>rung 1</b> — video schema: per-frame detections at 1 fps +
+        <li><b>rung 0</b>: still-image prototype (app.py in the repo).</li>
+        <li><b>rung 1</b>: video schema: per-frame detections at 1 fps +
         spatial relations (left_of / near / above…).</li>
-        <li><b>rung 2 · offline</b> — ground-truth eval vs EPIC narrations:
+        <li><b>rung 2 · offline</b>: ground-truth eval vs EPIC narrations:
         kitchen-vocab narration recall measured per extractor and
         confidence threshold. This is what makes the other rungs claims
         rather than vibes.</li>
-        <li><b>rung 3</b> — schema federation: three YOLO-World vocabularies
+        <li><b>rung 3</b>: schema federation: three YOLO-World vocabularies
         + OCR, joined on a shared frame id, so one query crosses all of
         them.</li>
-        <li><b>rung 4 · offline</b> — event anticipation on the factorized
+        <li><b>rung 4 · offline</b>: event anticipation on the factorized
         state (TabPFN vs GBM vs logistic regression): predict the next verb
         from current state. Headline negative result: predictor class is
-        irrelevant — the binding constraint is state factorization, not the
+        irrelevant. The binding constraint is state factorization, not the
         model. Motion tracking (rung 4a) was falsified outright: at 1 fps
         egocentric, geometry carries no identity information.</li>
-        <li><b>rung 5</b> — instance identity: CLIP appearance embeddings
+        <li><b>rung 5</b>: instance identity: CLIP appearance embeddings
         cluster sightings into distinct physical objects, de-duped across
         re-entries. Counting finally means counting.</li>
-        <li><b>rung 5b</b> — Tier-1 views: raw detection logs pre-compiled
+        <li><b>rung 5b</b>: Tier-1 views: raw detection logs pre-compiled
         into presence sessions and co-occurrence pairs, so time/companionship
         questions don't rescan the raw log.</li>
       </ul>

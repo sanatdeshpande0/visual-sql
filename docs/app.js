@@ -1,4 +1,4 @@
-/* Visual SQL static demo — sql.js in the browser, no server.
+/* Visual SQL static demo: sql.js in the browser, no server.
    The .sqlite files in ./data are the real pipeline outputs. */
 "use strict";
 
@@ -34,11 +34,11 @@ const SCHEMA_DOCS = {
   frames: "one row per sampled second (video is parsed at 1 fps)",
   images: "frame identity and dimensions",
   detections: "bounding boxes from each YOLO-World vocabulary pass (extractor column says which)",
-  objects: "distinct physical objects — CLIP appearance embeddings, greedy clustering (τ=0.75), de-duped across re-entries",
-  objects_x: "same clustering but per extractor — this is what the extractor toggles rebuild from",
+  objects: "distinct physical objects: CLIP appearance embeddings, greedy clustering (τ=0.75), de-duped across re-entries",
+  objects_x: "same clustering but per extractor. This is what the extractor toggles rebuild from",
   ocr: "in-scene text boxes (RapidOCR pass)",
-  presence_windows: "Tier-1 view: label presence sessions; gaps > 3s split",
-  cooccurrence: "Tier-1 view: label pairs seen in the same frame ≥3 times",
+  presence_windows: "Tier-1 view: label presence sessions. Gaps over 3s split",
+  cooccurrence: "Tier-1 view: label pairs seen in the same frame at least 3 times",
   relationships: "spatial relations: left_of / right_of / above / below / near",
   videos: "video metadata",
 };
@@ -71,7 +71,7 @@ const joinAnd = (items) =>
   : items.slice(0, -1).join(", ") + ", and " + items[items.length - 1];
 
 function summarize(question, cols, rows) {
-  if (!cols.length) return "Nothing came back — the schema has nothing to say here.";
+  if (!cols.length) return "Nothing came back. The schema has nothing to say here.";
   const q = (question || "").toLowerCase();
   const col0 = cols[0].toLowerCase();
   const thing = q.match(/bottle|cup|mug|pan|knife/)?.[0] || "object";
@@ -92,7 +92,7 @@ function summarize(question, cols, rows) {
     if (!rows.length) return `${thing[0].toUpperCase()}${thing.slice(1)} is mostly on its own.`;
     const top = rows[0];
     const partner = top[0] === thing ? top[1] : top[0];
-    let s = `The ${thing} shares the frame most often with the <b>${partner}</b> — ` +
+    let s = `The ${thing} shares the frame most often with the <b>${partner}</b>: ` +
             `<b>${top[2].toLocaleString()}</b> frames together`;
     if (rows.length > 1) {
       const rest = rows.slice(1, 4).map((r) => {
@@ -110,7 +110,7 @@ function summarize(question, cols, rows) {
     const ph = (r) => `the ${r[0]} ${r[1].replace(/_/g, " ")} the ${r[2]} (<b>${r[3].toLocaleString()}</b> frames)`;
     if (rows.length === 1) return `The strongest pattern: ${ph(rows[0])}.`;
     return `The most stable arrangements are ${ph(rows[0])}, and ${ph(rows[1])}` +
-           (rows.length > 2 ? ` — with ${plural(rows.length - 2, "more pattern")} close behind` : "") + ".";
+           (rows.length > 2 ? `, with ${plural(rows.length - 2, "more pattern")} close behind` : "") + ".";
   }
 
   // --- OCR text -------------------------------------------------------------
@@ -125,7 +125,7 @@ function summarize(question, cols, rows) {
   // --- label + count listings -------------------------------------------
   if (cols.length >= 2 && /label|text/.test(col0) &&
       rows.every((r) => typeof r[1] === "number")) {
-    if (!rows.length) return "Nothing here — this extractor may be toggled off.";
+    if (!rows.length) return "Nothing here. This extractor may be toggled off.";
     const names = rows.map((r) => r[0]);
     const counts = rows.map((r) => r[1]);
     if (names.length === 1) return `Only the ${names[0]} shows up (${counts[0]} sightings).`;
@@ -141,19 +141,19 @@ function summarize(question, cols, rows) {
   // --- time points / windows ----------------------------------------------
   const ti = cols.findIndex((c) => /^(t_enter|t_sec|t_first)$/.test(c.toLowerCase()));
   if (ti >= 0) {
-    if (!rows.length) return `No sightings — either it isn't there, or the extractor that knows it is toggled off.`;
+    if (!rows.length) return `No sightings. Either it isn't there, or the extractor that knows it is toggled off.`;
     const spans = /t_exit/i.test(cols[ti + 1] || "")
       ? rows.map((r) => `${fmtT(r[ti])} to ${fmtT(r[ti + 1])}`)
       : rows.map((r) => fmtT(r[ti]));
     if (spans.length === 1)
       return `The ${thing} is visible once: from <b>${spans[0]}</b>.`;
     if (spans.length <= 4)
-      return `The ${thing} comes and goes — visible from ${joinAnd(spans.map((x) => `<b>${x}</b>`))}.`;
+      return `The ${thing} comes and goes, visible from ${joinAnd(spans.map((x) => `<b>${x}</b>`))}.`;
     return `The ${thing} appears in <b>${spans.length}</b> separate stretches, ` +
            `first around <b>${spans[0].split(" to ")[0]}</b>.`;
   }
 
-  return `Found <b>${rows.length}</b> matches — open the raw rows below to browse.`;
+  return `Found <b>${rows.length}</b> matches. Open the raw rows below to browse.`;
 }
 
 function renderTable(cols, rows) {
@@ -207,9 +207,9 @@ function metaLine(v, m, filtered) {
   const off = EXTRACTORS.filter((e) => !activeExtractors().includes(e.id))
     .map((e) => e.id);
   const note = filtered && off.length
-    ? `\nextractors OFF: ${off.join(", ")} — schema rebuilt without them`
+    ? `\nextractors OFF: ${off.join(", ")} . Schema rebuilt without them`
     : "\nall extractors on";
-  return `${v.id}.sqlite — the real pipeline output\n` +
+  return `${v.id}.sqlite: the real pipeline output\n` +
     `${m.detections} detections · ${m.objects} distinct objects · ` +
     `${m.ocr} OCR boxes · ${m.windows} presence windows${note}`;
 }
@@ -232,14 +232,14 @@ function showTable(name, offset) {
   const cur = Math.floor(offset / PAGE) + 1;
   let h = `<div class="browse-bar">`;
   h += `<button onclick="inspect('views')" class="mini">← all tables</button> `;
-  h += `<b>${esc(name)}</b> — ${n.toLocaleString()} rows · page ${cur}/${pages} `;
+  h += `<b>${esc(name)}</b>: ${n.toLocaleString()} rows, page ${cur}/${pages} `;
   if (cur > 1) h += `<button class="mini" onclick="showTable('${name}', ${offset - PAGE})">← prev</button> `;
   if (cur < pages) h += `<button class="mini" onclick="showTable('${name}', ${offset + PAGE})">next →</button>`;
   h += `</div>`;
   h += `<p class="hint">${esc(SCHEMA_DOCS[name] || "")}</p>`;
   h += tableHtml(cols, rows);
   if (rows.length === PAGE)
-    h += `<p class="hint">showing ${PAGE} rows — use next/prev to browse all ${n.toLocaleString()}.</p>`;
+    h += `<p class="hint">showing ${PAGE} rows. Use next/prev to browse all ${n.toLocaleString()}.</p>`;
   $("#schema_out").innerHTML = h;
 }
 
@@ -310,7 +310,7 @@ async function loadVideo(v) {
   }
   rebuild(v);
   $("#meta").textContent = metaLine(v, state[v.id].workMeta, true);
-  $("#answer").innerHTML = "Ask something — or press <b>Run</b> on the prefilled query.";
+  $("#answer").innerHTML = "Ask something, or press <b>Run</b> on the prefilled query.";
 }
 
 function run() {
@@ -374,7 +374,7 @@ function framePeek() {
   const top = (dets ? dets[0].values.slice(0, 5) : [])
     .map((r) => `${r[0]} ${(r[1] * 100).toFixed(0)}%`).join(", ");
   $("#peek-info").textContent =
-    `frame @ ${fmtT(t)} — ${nd} detections, ${no} OCR boxes` +
+    `frame @ ${fmtT(t)}: ${nd} detections, ${no} OCR boxes` +
     (nd ? `\ntop hits: ${top}` : "");
 }
 
