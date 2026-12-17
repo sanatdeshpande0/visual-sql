@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visual SQL: query a video like a database</title>
+<title>Visual SQL, querying a video like a database</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
 </head>
@@ -47,31 +47,30 @@
       experiments (notebooks, not demo buttons) since they measure the
       system instead of serving it:</p>
       <ul>
-        <li><b>rung 0</b>: still-image prototype (app.py in the repo).</li>
-        <li><b>rung 1</b>: video schema: per-frame detections at 1 fps +
-        spatial relations (left_of / near / above…).</li>
-        <li><b>rung 2 · offline</b>: using ground-truth eval vs EPIC
-        narrations, the kitchen-vocab narration recall was measured per
+        <li><b>rung 0</b> is the still-image prototype (app.py in the repo).</li>
+        <li><b>rung 1</b> is the video schema, per-frame detections at 1 fps
+        plus spatial relations (left_of / near / above…).</li>
+        <li><b>rung 2 · offline</b> is the ground-truth eval against the EPIC
+        narrations. Kitchen-vocab narration recall was measured per
         extractor and confidence threshold. This is what makes the other
         rungs' claims more than vibes.</li>
-        <li><b>rung 3</b>: schema federation: three YOLO-World vocabularies
-        + OCR populate our schema using a shared frame id, such that one
-        query may address all of them.</li>
-        <li><b>rung 4 · offline</b>: event anticipation on the factorized
-        state (TabPFN vs GBM vs logistic regression): predict the next verb
-        from current state. The constraint turned out to be the state
+        <li><b>rung 3</b> is schema federation. Three YOLO-World vocabularies
+        and OCR populate our schema through a shared frame id, so one
+        query can address all of them.</li>
+        <li><b>rung 4 · offline</b> is event anticipation on the factorized
+        state (TabPFN vs GBM vs logistic regression), predicting the next
+        verb from the current state. The constraint turned out to be the state
         factorization, not the predictor: heavier models and richer
         features added nothing, and some dynamics (pouring, shaking) are
         invisible to a detector-based state. Motion tracking (rung 4a) was
         falsified outright: at 1 fps with egocentric views the geometry
         carries no identity information.</li>
-        <li><b>rung 5</b>: instance identity: CLIP appearance embeddings
+        <li><b>rung 5</b> is instance identity. CLIP appearance embeddings
         cluster sightings into distinct physical objects, de-duped across
-        re-entries. This allows counting queries to return realistic
-        results.</li>
-        <li><b>rung 5b</b>: Tier-1 views: raw detection logs pre-compiled
-        into presence sessions and co-occurrence pairs, so time/companionship
-        questions don't rescan the raw log.</li>
+        re-entries, so counting queries return realistic results.</li>
+        <li><b>rung 5b</b> is the Tier-1 views. Raw detection logs are
+        pre-compiled into presence sessions and co-occurrence pairs, so
+        time and companionship questions don't rescan the raw log.</li>
       </ul>
     </details>
     <div id="presets" class="chips"></div>
@@ -84,13 +83,13 @@
       <summary>raw rows</summary>
       <div id="table"></div>
     </details>
-    <p class="hint">Read-only: only <code>SELECT</code>/<code>WITH</code> statements run.</p>
+    <p class="hint">The query box is read-only. Only <code>SELECT</code> and <code>WITH</code> statements run.</p>
   </section>
 </main>
 
 <footer>
-  <p>EPIC-KITCHENS-100 videos (CC BY-NC-SA) · pipeline: YOLO-World ×3 (one model,
-  three vocabularies) + RapidOCR + CLIP ViT-B/32 instance embeddings ·
+  <p>EPIC-KITCHENS-100 videos (CC BY-NC-SA) · the pipeline is YOLO-World ×3 (one model,
+  three vocabularies) plus RapidOCR and CLIP ViT-B/32 instance embeddings ·
   <a href="https://github.com/sanatdeshpande0/visual-sql">repo</a></p>
 </footer>
 

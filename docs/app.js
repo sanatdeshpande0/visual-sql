@@ -34,12 +34,12 @@ const SCHEMA_DOCS = {
   frames: "one row per sampled second (video is parsed at 1 fps)",
   images: "frame identity and dimensions",
   detections: "bounding boxes from each YOLO-World vocabulary pass (extractor column says which)",
-  objects: "distinct physical objects: CLIP appearance embeddings, greedy clustering (τ=0.75), de-duped across re-entries",
+  objects: "distinct physical objects. CLIP appearance embeddings with greedy clustering (τ=0.75) de-dupe sightings across re-entries",
   objects_x: "same clustering but per extractor. This is what the extractor toggles rebuild from",
   ocr: "in-scene text boxes (RapidOCR pass)",
-  presence_windows: "Tier-1 view: label presence sessions. Gaps over 3s split",
-  cooccurrence: "Tier-1 view: label pairs seen in the same frame at least 3 times",
-  relationships: "spatial relations: left_of / right_of / above / below / near",
+  presence_windows: "Tier-1 view of label presence sessions. Gaps over 3s split",
+  cooccurrence: "Tier-1 view of label pairs, kept when they share a frame at least 3 times",
+  relationships: "spatial relations (left_of / right_of / above / below / near)",
   videos: "video metadata",
 };
 
@@ -92,8 +92,7 @@ function summarize(question, cols, rows) {
     if (!rows.length) return `${thing[0].toUpperCase()}${thing.slice(1)} is mostly on its own.`;
     const top = rows[0];
     const partner = top[0] === thing ? top[1] : top[0];
-    let s = `The ${thing} shares the frame most often with the <b>${partner}</b>: ` +
-            `<b>${top[2].toLocaleString()}</b> frames together`;
+    let s = `The ${thing} shares the frame most often with the <b>${partner}</b> (<b>${top[2].toLocaleString()}</b> frames together)`;
     if (rows.length > 1) {
       const rest = rows.slice(1, 4).map((r) => {
         const o = r[0] === thing ? r[1] : r[0];
@@ -209,7 +208,7 @@ function metaLine(v, m, filtered) {
   const note = filtered && off.length
     ? `\nextractors OFF: ${off.join(", ")} . Schema rebuilt without them`
     : "\nall extractors on";
-  return `${v.id}.sqlite: the real pipeline output\n` +
+  return `${v.id}.sqlite is the real pipeline output\n` +
     `${m.detections} detections · ${m.objects} distinct objects · ` +
     `${m.ocr} OCR boxes · ${m.windows} presence windows${note}`;
 }
@@ -232,7 +231,7 @@ function showTable(name, offset) {
   const cur = Math.floor(offset / PAGE) + 1;
   let h = `<div class="browse-bar">`;
   h += `<button onclick="inspect('views')" class="mini">← all tables</button> `;
-  h += `<b>${esc(name)}</b>: ${n.toLocaleString()} rows, page ${cur}/${pages} `;
+  h += `<b>${esc(name)}</b> · ${n.toLocaleString()} rows · page ${cur}/${pages} `;
   if (cur > 1) h += `<button class="mini" onclick="showTable('${name}', ${offset - PAGE})">← prev</button> `;
   if (cur < pages) h += `<button class="mini" onclick="showTable('${name}', ${offset + PAGE})">next →</button>`;
   h += `</div>`;
@@ -374,8 +373,8 @@ function framePeek() {
   const top = (dets ? dets[0].values.slice(0, 5) : [])
     .map((r) => `${r[0]} ${(r[1] * 100).toFixed(0)}%`).join(", ");
   $("#peek-info").textContent =
-    `frame @ ${fmtT(t)}: ${nd} detections, ${no} OCR boxes` +
-    (nd ? `\ntop hits: ${top}` : "");
+    `frame @ ${fmtT(t)} has ${nd} detections and ${no} OCR boxes` +
+    (nd ? `\ntop hits are ${top}` : "");
 }
 
 /* ---------- init ---------- */
